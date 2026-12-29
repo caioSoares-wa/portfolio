@@ -27,8 +27,6 @@ Site publicado: https://caioSoares-wa.github.io/portfolio/
 ├── js/comportamento.js         # nav ativa, copiar e-mail e formulário
 ├── img/                        # avatar, ícones, favicon e imagem Open Graph
 ├── docs/adr/                   # decisões de arquitetura
-├── GLOSSARY.md                 # vocabulário da vitrine
-└── README.md
 ```
 
 
