@@ -156,17 +156,141 @@
   if (form) {
     const submitBtn = form.querySelector('button[type="submit"]');
     const statusEl = document.getElementById("form-status");
+    const honeyInput = form.querySelector('input[name="botcheck"]');
+
+    const fields = {
+      nome: {
+        input: document.getElementById("nome"),
+        error: document.getElementById("erro-nome"),
+        validate(value) {
+          const v = value.trim();
+          if (v === "") {
+            return "Por favor, preencha seu nome.";
+          }
+
+          if (v.length < 2) {
+            return "Informe pelo menos 2 caracteres.";
+          }
+
+          return "";
+        },
+      },
+      email: {
+        input: document.getElementById("email"),
+        error: document.getElementById("erro-email"),
+        validate(value) {
+          const v = value.trim();
+          if (v === "") {
+            return "Informe seu e-mail.";
+          }
+
+          const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+
+          if (!emailRegex.test(v)) {
+            return "Informe um e-mail válido.";
+          }
+          return "";
+        },
+      },
+      mensagem: {
+        input: document.getElementById("mensagem"),
+        error: document.getElementById("erro-mensagem"),
+        validate(value) {
+          const v = value.trim();
+          if (v === "") {
+            return "Escreva uma mensagem.";
+          }
+
+          if (v.length < 10) {
+            return "A mensagem deve conter pelo menos 10 caracteres.";
+          }
+
+          return "";
+        },
+      },
+    };
+
+    const validKeys = Object.keys(fields).filter(
+      (key) => fields[key].input && fields[key].error,
+    );
+
+    function setStatus(message, type) {
+      if (!statusEl) {
+        return;
+      }
+
+      statusEl.textContent = message;
+      statusEl.classList.toggle("is-success", type === "success");
+      statusEl.classList.toggle("is-error", type === "error");
+    }
+
+    function setFieldError(key, message) {
+      const { input, error } = fields[key];
+
+      error.textContent = message;
+      input.setAttribute("aria-invalid", message ? "true" : "false");
+
+      const wrapper = input.closest(".form-field");
+      if (wrapper) {
+        wrapper.classList.toggle("has-error", Boolean(message));
+      }
+    }
+
+    function validateField(key) {
+      const message = fields[key].validate(fields[key].input.value);
+      setFieldError(key, message);
+      return !message;
+    }
+
+    validKeys.forEach((key) => {
+      const { input } = fields[key];
+      input.addEventListener("blur", () => validateField(key));
+      input.addEventListener("input", () => {
+        if (input.getAttribute("aria-invalid") === "true") {
+          validateField(key);
+        }
+        if (statusEl && statusEl.textContent) {
+          setStatus("", "");
+        }
+      });
+    });
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
 
-      const formData = new FormData(form);
+      if (honeyInput && honeyInput.value.trim() !== "") {
+        form.reset();
+        return;
+      }
+
+      setStatus("", "");
+
+      const results = validKeys.map(validateField);
+
+      if (!results.every(Boolean)) {
+        const firstInvalid = validKeys.find(
+          (key) => fields[key].input.getAttribute("aria-invalid") === "true",
+        );
+
+        if (firstInvalid) {
+          fields[firstInvalid].input.focus();
+        }
+        setStatus("Revise os campos destacados antes de enviar.", "error");
+        return;
+      }
+
+      if (!submitBtn) {
+        return;
+      }
+
       const originalText = submitBtn.textContent;
 
       submitBtn.textContent = "Enviando...";
       submitBtn.disabled = true;
+      form.setAttribute("aria-busy", "true");
 
       try {
+        const formData = new FormData(form);
         const response = await fetch("https://api.web3forms.com/submit", {
           method: "POST",
           headers: { Accept: "application/json" },
@@ -175,23 +299,28 @@
 
         const data = await response.json().catch(() => {});
 
-        if (response.ok && data.success) {
-          form.reset;
-
-          statusEl.textContent = "Mensagem enviada com sucesso!";
-          statusEl.className = "form-status is-success";
-        } else {
+        if (!response.ok || !data.success) {
           throw new Error(data.message || "Falha no envio");
         }
+
+        form.reset();
+
+        validKeys.forEach((key) => setFieldError(key, ""));
+
+        setStatus(
+          "Mensagem enviada com sucesso! Vou responder assim que possível.",
+          "success",
+        );
       } catch (error) {
         console.log("Erro no formulário:", error);
-        statusEl.textContent =
-          "Não foi possível enviar agora. Tente novamente ou use o e-mail ao lado.";
-        statusEl.className = "form-status is-error";
-        alert("Algo deu errado, tente novamente depois.");
+        setStatus(
+          "Não foi possível enviar agora. Tente novamente ou use o e-mail ao lado.",
+          "error",
+        );
       } finally {
-        submitBtn.textContent = originalText;
         submitBtn.disabled = false;
+        submitBtn.textContent = originalText;
+        form.removeAttribute("aria-busy");
       }
     });
   }
