@@ -5,7 +5,9 @@
      Altura do header fixo (usada para rolagem de âncoras e nav ativa)
      ------------------------------------------------------------------ */
   const header = document.querySelector(".site-header");
-  const navLinks = Array.from(document.querySelectorAll('.nav-menu a[href^="#"]'));
+  const navLinks = Array.from(
+    document.querySelectorAll('.nav-menu a[href^="#"]'),
+  );
   const sections = navLinks
     .map((link) => document.querySelector(link.getAttribute("href")))
     .filter(Boolean);
@@ -14,7 +16,7 @@
     if (!header) return;
     document.documentElement.style.setProperty(
       "--header-height",
-      `${header.offsetHeight}px`
+      `${header.offsetHeight}px`,
     );
   }
 
@@ -49,7 +51,7 @@
         ticking = false;
       });
     },
-    { passive: true }
+    { passive: true },
   );
 
   window.addEventListener("resize", () => {
@@ -138,7 +140,8 @@
       copyButton.textContent = "E-mail copiado!";
       if (copyStatus) {
         copyStatus.classList.remove("is-error");
-        copyStatus.textContent = "Endereço copiado para a área de transferência.";
+        copyStatus.textContent =
+          "Endereço copiado para a área de transferência.";
       }
 
       window.clearTimeout(copyResetTimer);
@@ -149,174 +152,46 @@
     });
   }
 
-  /* ------------------------------------------------------------------
-     Formulário de contato (FormSubmit AJAX + validação acessível)
-     ------------------------------------------------------------------ */
   const form = document.getElementById("contato-formulario");
-
   if (form) {
-    const submitButton = document.getElementById("btn-enviar");
+    const submitBtn = form.querySelector('button[type="submit"]');
     const statusEl = document.getElementById("form-status");
-    const honeyInput = form.querySelector('input[name="_honey"]');
 
-    const fields = {
-      nome: {
-        input: document.getElementById("nome"),
-        error: document.getElementById("erro-nome"),
-        validate(value) {
-          const v = value.trim();
-          if (v === "") return "Por favor, preencha seu nome.";
-          if (v.length < 2) return "Informe pelo menos 2 caracteres.";
-          return "";
-        },
-      },
-      email: {
-        input: document.getElementById("email"),
-        error: document.getElementById("erro-email"),
-        validate(value) {
-          const v = value.trim();
-          if (v === "") return "Informe seu e-mail.";
-          const regexEmail = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-          if (!regexEmail.test(v)) return "Insira um e-mail válido.";
-          return "";
-        },
-      },
-      mensagem: {
-        input: document.getElementById("mensagem"),
-        error: document.getElementById("erro-mensagem"),
-        validate(value) {
-          const v = value.trim();
-          if (v === "") return "Escreva sua mensagem.";
-          if (v.length < 10) return "A mensagem precisa ter pelo menos 10 caracteres.";
-          return "";
-        },
-      },
-    };
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
 
-    const validKeys = Object.keys(fields).filter(
-      (key) => fields[key].input && fields[key].error
-    );
+      const formData = new FormData(form);
+      const originalText = submitBtn.textContent;
 
-    function setStatus(message, type) {
-      if (!statusEl) return;
-      statusEl.textContent = message;
-      statusEl.classList.toggle("is-success", type === "success");
-      statusEl.classList.toggle("is-error", type === "error");
-    }
-
-    function setFieldError(key, message) {
-      const field = fields[key];
-      const hasError = Boolean(message);
-      field.error.textContent = message;
-      field.input.setAttribute("aria-invalid", hasError ? "true" : "false");
-      const wrapper = field.input.closest(".form-field");
-      if (wrapper) wrapper.classList.toggle("has-error", hasError);
-    }
-
-    function validateField(key) {
-      const message = fields[key].validate(fields[key].input.value);
-      setFieldError(key, message);
-      return !message;
-    }
-
-    validKeys.forEach((key) => {
-      const { input } = fields[key];
-
-      input.addEventListener("blur", () => validateField(key));
-
-      input.addEventListener("input", () => {
-        if (input.getAttribute("aria-invalid") === "true") {
-          validateField(key);
-        }
-        if (statusEl && statusEl.textContent) {
-          setStatus("", "");
-        }
-      });
-    });
-
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-
-      // Honeypot: se preenchido, é bot. Ignora silenciosamente.
-      if (honeyInput && honeyInput.value.trim() !== "") {
-        form.reset();
-        return;
-      }
-
-      setStatus("", "");
-
-      const results = validKeys.map(validateField);
-      if (!results.every(Boolean)) {
-        const firstInvalid = validKeys.find(
-          (key) => fields[key].input.getAttribute("aria-invalid") === "true"
-        );
-        if (firstInvalid) fields[firstInvalid].input.focus();
-        setStatus("Revise os campos destacados antes de enviar.", "error");
-        return;
-      }
-
-      const payload = {
-        name: fields.nome.input.value.trim(),
-        email: fields.email.input.value.trim(),
-        message: fields.mensagem.input.value.trim(),
-        _subject: "Nova mensagem pelo portfólio!",
-        _template: "table",
-        _captcha: "false",
-        _honey: "",
-      };
-
-      const originalLabel = submitButton ? submitButton.textContent : "";
-      if (submitButton) {
-        submitButton.disabled = true;
-        submitButton.textContent = "Enviando...";
-      }
-      form.setAttribute("aria-busy", "true");
+      submitBtn.textContent = "Enviando...";
+      submitBtn.disabled = true;
 
       try {
-        const response = await fetch(
-          "https://formsubmit.co/ajax/a2482efa75d3889f7c7dfbe094629b25",
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Accept: "application/json",
-            },
-            body: JSON.stringify(payload),
-          }
-        );
+        const response = await fetch("https://api.web3forms.com/submit", {
+          method: "POST",
+          headers: { Accept: "application/json" },
+          body: formData,
+        });
 
-        let data = null;
-        try {
-          data = await response.json();
-        } catch (error) {
-          data = null;
+        const data = await response.json().catch(() => {});
+
+        if (response.ok && data.success) {
+          form.reset;
+
+          statusEl.textContent = "Mensagem enviada com sucesso!";
+          statusEl.className = "form-status is-success";
+        } else {
+          throw new Error(data.message || "Falha no envio");
         }
-
-        const succeeded =
-          response.ok &&
-          (data === null || data.success === true || data.success === "true");
-
-        if (!succeeded) {
-          throw new Error((data && data.message) || "Falha no envio");
-        }
-
-        form.reset();
-        validKeys.forEach((key) => setFieldError(key, ""));
-        setStatus(
-          "Mensagem enviada com sucesso! Vou responder assim que possível.",
-          "success"
-        );
       } catch (error) {
-        setStatus(
-          "Não foi possível enviar a mensagem agora. Tente novamente ou envie direto para caio.guaraoriginal@gmail.com.",
-          "error"
-        );
+        console.log("Erro no formulário:", error);
+        statusEl.textContent =
+          "Não foi possível enviar agora. Tente novamente ou use o e-mail ao lado.";
+        statusEl.className = "form-status is-error";
+        alert("Algo deu errado, tente novamente depois.");
       } finally {
-        if (submitButton) {
-          submitButton.disabled = false;
-          submitButton.textContent = originalLabel;
-        }
-        form.removeAttribute("aria-busy");
+        submitBtn.textContent = originalText;
+        submitBtn.disabled = false;
       }
     });
   }
